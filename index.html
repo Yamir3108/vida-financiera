@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0B0B0C">
+<meta name="theme-color" content="#0A0D12">
 <meta name="color-scheme" content="dark">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -13,9 +13,9 @@
 <title>Vida Financiera</title>
 <style>
 :root{
-  --bg:#0B0B0C; --surface:#161618; --surface2:#202023; --line:#2C2C31;
-  --text:#F4F4F5; --muted:#B4B4BC; --faint:#93939C;
-  --accent:#2FD39A; --accent-ink:#03261A; --accent-soft:rgba(47,211,154,.16);
+  --bg:#0A0D12; --surface:#141922; --surface2:#1C222C; --line:#283040;
+  --text:#E8EAEE; --muted:#A9B1BE; --faint:#8A93A2;
+  --accent:#22C7A9; --accent-ink:#04211C; --accent-soft:rgba(34,199,169,.16);
   --pos:#4ADE80; --neg:#F87171; --warn:#F5B544;
   --pos-soft:rgba(74,222,128,.10); --warn-soft:rgba(245,181,68,.12); --neg-soft:rgba(248,113,113,.12);
   --r:24px;
@@ -105,7 +105,7 @@ input.money:focus{border:0}
 .dbars .lim span{position:absolute;right:0;top:-16px;font-size:10px;color:var(--warn);background:var(--surface);padding:0 3px}
 .alert{display:flex;gap:10px;align-items:flex-start;font-size:14px;padding:6px 0}
 .alert b{flex:none}
-nav.bot{position:fixed;left:0;right:0;bottom:0;background:rgba(16,16,18,.97);border-top:1px solid var(--line);padding:6px 8px calc(8px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;z-index:5;backdrop-filter:blur(8px)}
+nav.bot{position:fixed;left:0;right:0;bottom:0;background:rgba(10,13,18,.97);border-top:1px solid var(--line);padding:6px 8px calc(8px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;z-index:5;backdrop-filter:blur(8px)}
 nav.bot button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--faint);font-size:11px;padding:6px 2px;cursor:pointer;min-height:52px;justify-content:center}
 nav.bot button.on{color:var(--accent)}
 nav.bot svg{width:22px;height:22px}
@@ -1006,7 +1006,7 @@ function vMas(C){
       <div class="chips" style="margin-top:10px"><button class="btn sm" data-a="cambiarPin">Cambiar PIN</button><button class="btn sm" data-a="bloquear">Bloquear ahora</button></div>
     </div>
     <div class="card"><h2>Zona de peligro</h2><div class="small muted" style="margin:4px 0 10px">Borra todos los datos de este celular. Haz un respaldo antes.</div><button class="btn sm danger" data-a="borrarTodo">Borrar todo</button></div>
-    <div class="tiny faint" style="text-align:center;margin:18px 0">Vida Financiera · versión 20 · tus datos no salen de este celular</div>
+    <div class="tiny faint" style="text-align:center;margin:18px 0">Vida Financiera · versión 20.1 · tus datos no salen de este celular</div>
   </div>`;
 }
 
