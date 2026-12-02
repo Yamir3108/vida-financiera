@@ -420,7 +420,8 @@ function calcularBase(){
     // la parte de esta quincena es para el próximo pago que cae desde el inicio de la quincena;
     // si el pago de este mes ya se hizo y caía dentro de esta quincena, esa parte ya se usó.
     const dueThis = p.dia ? `${ty}-${pad(tm)}-${pad(Math.min(p.dia,lastDay(ty,tm)))}` : null;
-    const porcion = (p.pagado && dueThis && dueThis >= q.start) ? 0 : (q.tipo==='m' ? p.monto : q.tipo==='15' ? p.q15 : p.q30);
+    const pagoQueCubre = p.prox ? nominalUltima(p.prox) : null;   // si vence el mismo día de un pago (o 1-2 días después), lo cubre ese pago
+    const porcion = (p.pagado && dueThis && dueThis >= q.start) || (pagoQueCubre && pagoQueCubre > q.end && diffD(pagoQueCubre, p.prox) <= 2) ? 0 : (q.tipo==='m' ? p.monto : q.tipo==='15' ? p.q15 : p.q30);
     const enQ = apartadoEnQ(p.key);
     const b0 = bal[p.key]||0;
     const venceEnQ = !!p.prox && p.prox <= q.end;   // si el próximo pago cae antes de la siguiente quincena, toca tener todo ya
@@ -1006,7 +1007,7 @@ function vMas(C){
       <div class="chips" style="margin-top:10px"><button class="btn sm" data-a="cambiarPin">Cambiar PIN</button><button class="btn sm" data-a="bloquear">Bloquear ahora</button></div>
     </div>
     <div class="card"><h2>Zona de peligro</h2><div class="small muted" style="margin:4px 0 10px">Borra todos los datos de este celular. Haz un respaldo antes.</div><button class="btn sm danger" data-a="borrarTodo">Borrar todo</button></div>
-    <div class="tiny faint" style="text-align:center;margin:18px 0">Vida Financiera · versión 20.1 · tus datos no salen de este celular</div>
+    <div class="tiny faint" style="text-align:center;margin:18px 0">Vida Financiera · versión 20.2 · tus datos no salen de este celular</div>
   </div>`;
 }
 
@@ -1271,7 +1272,7 @@ function abrirFijo(id){
   h += `<label class="f">Categoría</label><select class="i" id="xCat" data-a-change="xCat">${S.categorias.gasto.map(c=>`<option value="${c.id}" ${c.id===f.catId?'selected':''}>${esc(c.nombre)}</option>`).join('')}</select>`;
   h += `<label class="f">Subcategoría (propia de este fijo)</label><select class="i" id="xSub">${(cat?cat.subs:[]).map(s=>`<option ${s===f.sub?'selected':''}>${esc(s)}</option>`).join('')}</select><div class="hint">Cuando registres un gasto con esta subcategoría, se descuenta de este bolsillo.</div>`;
   h += `<div class="grid2"><div><label class="f">Monto mensual</label><input class="i" id="xMonto" inputmode="numeric" data-money data-a-input="xReparto" value="${f.monto?'$'+miles(f.monto):''}"></div><div><label class="f">Día de pago</label><input class="i" id="xDia" inputmode="numeric" value="${esc(f.diaPago)}"></div></div>`;
-  h += `<label class="f">Cuánto apartar en cada pago</label><div class="grid2"><div><div class="tiny faint">Pago del 15</div><input class="i" id="xQ15" inputmode="numeric" data-money value="${f.q15!==''?'$'+miles(f.q15||0):''}"></div><div><div class="tiny faint">Pago del 30</div><input class="i" id="xQ30" inputmode="numeric" data-money value="${f.q30!==''?'$'+miles(f.q30||0):''}"></div></div><div class="hint">Deben sumar el monto mensual. Si los dejas vacíos se reparte mitad y mitad.</div>`;
+  h += `<label class="f">Cuánto apartar en cada pago</label><div class="grid2"><div><div class="tiny faint">Pago del 15</div><input class="i" id="xQ15" inputmode="numeric" data-money value="${f.q15!==''?'$'+miles(f.q15||0):''}"></div><div><div class="tiny faint">Pago del 30</div><input class="i" id="xQ30" inputmode="numeric" data-money value="${f.q30!==''?'$'+miles(f.q30||0):''}"></div></div><div class="hint">Deben sumar el monto mensual. Si los dejas vacíos, lo aparta completo el pago que llega antes de la fecha.</div>`;
   if (id) h += `<label class="f">Motivo del cambio (si cambias el monto)</label><input class="i" id="xMotivo" placeholder="Ej: cambié de plan">`;
   h += `<div class="hint neg" id="xErr"></div><button class="btn pri block" style="margin-top:16px" data-a="fijoGuardar" data-id="${id||''}">Guardar</button>`;
   if (id && f.historial && f.historial.length) h += `<h3 style="margin:18px 0 6px">Historial de cambios</h3><table class="t">${f.historial.slice().reverse().map(x=>`<tr><td>${fcorta(x.fecha)} · ${esc(x.motivo)}</td><td>${$$(x.antes)} → ${$$(x.despues)}</td></tr>`).join('')}</table>`;
@@ -1286,7 +1287,7 @@ async function guardarFijo(id){
   if (!nombre) return err('Escribe el nombre.');
   if (!monto) return err('Escribe el monto.');
   if (!dia || dia>31) return err('El día de pago va de 1 a 31.');
-  if (q15===null && q30===null){ q15 = Math.floor(monto/2); q30 = monto-q15; }
+  if (q15===null && q30===null){ const cubre15 = dia>=15 && dia<=29; q15 = cubre15 ? monto : 0; q30 = cubre15 ? 0 : monto; }
   else { q15 = q15||0; q30 = q30||0; }
   if (q15+q30 !== monto) return err(`Las dos partes suman ${$$(q15+q30)} y el monto es ${$$(monto)}.`);
   const otro = S.fijos.find(x=>x.id!==id && x.catId===catId && x.sub===sub);
@@ -1311,7 +1312,7 @@ function abrirDeuda(id){
   else if (tieneMovs) h += `<div class="hint">Para corregir el saldo con lo que diga el banco, usa “Actualizar con extracto”.</div>`;
   h += `<label class="f">Tipo</label><select class="i" id="dTipo" data-a-change="dTipo"><option value="obligatoria" ${d.tipo==='obligatoria'?'selected':''}>Obligatoria mensual (entra a Fijos)</option><option value="flexible" ${d.tipo==='flexible'?'selected':''}>Flexible (sin cuota fija)</option></select>`;
   h += `<div id="dOblig" style="${d.tipo==='obligatoria'?'':'display:none'}"><div class="grid2"><div><label class="f">Cuota</label><input class="i" id="dCuota" inputmode="numeric" data-money value="${d.cuota?'$'+miles(d.cuota):''}"></div><div><label class="f">Día de pago</label><input class="i" id="dDia" inputmode="numeric" value="${esc(d.diaPago||'')}"></div></div>
-    <label class="f">Cuánto apartar en cada pago</label><div class="grid2"><div><div class="tiny faint">Pago del 15</div><input class="i" id="dQ15" inputmode="numeric" data-money value="${d.q15!==''&&d.q15!=null?'$'+miles(d.q15):''}"></div><div><div class="tiny faint">Pago del 30</div><input class="i" id="dQ30" inputmode="numeric" data-money value="${d.q30!==''&&d.q30!=null?'$'+miles(d.q30):''}"></div></div><div class="hint">Vacíos = mitad y mitad.</div>
+    <label class="f">Cuánto apartar en cada pago</label><div class="grid2"><div><div class="tiny faint">Pago del 15</div><input class="i" id="dQ15" inputmode="numeric" data-money value="${d.q15!==''&&d.q15!=null?'$'+miles(d.q15):''}"></div><div><div class="tiny faint">Pago del 30</div><input class="i" id="dQ30" inputmode="numeric" data-money value="${d.q30!==''&&d.q30!=null?'$'+miles(d.q30):''}"></div></div><div class="hint">Vacíos = lo aparta completo el pago que llega antes de la fecha.</div>
     <label class="f">Cuotas vencidas sin pagar a esa fecha</label><input class="i" id="dVenc" inputmode="numeric" value="${esc(d.vencidasIni||0)}"><div class="hint">Ej: si debes la de agosto y la de septiembre, pon 2. Si estás al día, 0.</div></div>`;
   const prActual = d.prioridad || (d.tipo==='obligatoria'?'alta':'media');
   h += `<label class="f">Prioridad</label><select class="i" id="dPrio">${['alta','media','baja'].map(x=>`<option value="${x}" ${prActual===x?'selected':''}>${x[0].toUpperCase()+x.slice(1)}</option>`).join('')}</select><div class="hint">Decide el orden en que el plan paga lo atrasado y lo de palabra.</div>`;
@@ -1343,7 +1344,7 @@ async function guardarDeuda(id){
     const cuota = num(g('dCuota').value), dia = num(g('dDia').value);
     if (!cuota) return err('Escribe la cuota.'); if (!dia || dia>31) return err('El día de pago va de 1 a 31.');
     let q15 = g('dQ15').value.trim()===''?null:num(g('dQ15').value), q30 = g('dQ30').value.trim()===''?null:num(g('dQ30').value);
-    if (q15===null && q30===null){ q15 = Math.floor(cuota/2); q30 = cuota-q15; } else { q15=q15||0; q30=q30||0; }
+    if (q15===null && q30===null){ const cubre15 = dia>=15 && dia<=29; q15 = cubre15 ? cuota : 0; q30 = cubre15 ? 0 : cuota; } else { q15=q15||0; q30=q30||0; }
     if (q15+q30!==cuota) return err(`Las dos partes suman ${$$(q15+q30)} y la cuota es ${$$(cuota)}.`);
     const venc = num(g('dVenc').value); if (venc>60) return err('Revisa las cuotas vencidas.');
     Object.assign(upd, { cuota, diaPago:dia, q15, q30, vencidasIni:venc });
