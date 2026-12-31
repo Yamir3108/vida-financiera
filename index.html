@@ -429,8 +429,9 @@ function calcularBase(){
       const pagadoMes = movs.filter(m=>m.tipo==='gasto'&&m.bolsillo===key&&m.fecha.slice(0,7)===mesAct).reduce((s,m)=>s+ +m.monto,0);
       const pagado = pagadoMes > 0 && pagadoMes >= (+f.monto)*0.95 - 0.5;   // v19: si el valor bajó un poco este mes, igual cuenta como pagado
       let prox = vence(+f.diaPago);
-      if (pagado){ let y=ty,m=tm+1; if(m>12){m=1;y++;} prox = `${y}-${pad(m)}-${pad(Math.min(+f.diaPago,lastDay(y,m)))}`; }
-      return { key, kind:'fijo', ref:f, nombre:f.nombre, monto:+f.monto, dia:+f.diaPago, q15:+f.q15||0, q30:+f.q30||0, pagado, pagadoMes, menos: pagado ? Math.max(0, (+f.monto)-pagadoMes) : 0, prox, atrasado: !pagado && T>prox };
+      const antesApp = !pagado && prox < (S.creado||'0');   // v21: lo que venció antes de empezar a usar la app no cuenta como atrasado
+      if (pagado || antesApp){ let y=ty,m=tm+1; if(m>12){m=1;y++;} prox = `${y}-${pad(m)}-${pad(Math.min(+f.diaPago,lastDay(y,m)))}`; }
+      return { key, kind:'fijo', ref:f, nombre:f.nombre, monto:+f.monto, dia:+f.diaPago, q15:+f.q15||0, q30:+f.q30||0, pagado: pagado||antesApp, antesApp, pagadoMes, menos: pagado ? Math.max(0, (+f.monto)-pagadoMes) : 0, prox, atrasado: !pagado && !antesApp && T>prox };
     }),
     ...activas.filter(d=>d.tipo==='obligatoria').map(d=>({ key:'deuda:'+d.id, kind:'deuda', ref:d, nombre:d.nombre, monto: cuotaEn(d, d.prox||T) || 0, dia:+d.diaPago, q15:+d.q15||0, q30:+d.q30||0, pagado: d.pagadoProx, pagadoMes:0, prox:d.prox, atrasado:d.atrasada, atrasadoMonto:d.atrasadoMonto })),
   ].map(p=>{
@@ -1033,7 +1034,7 @@ function vMas(C){
       <div class="chips" style="margin-top:10px"><button class="btn sm" data-a="cambiarPin">Cambiar PIN</button><button class="btn sm" data-a="bloquear">Bloquear ahora</button></div>
     </div>
     <div class="card"><h2>Zona de peligro</h2><div class="small muted" style="margin:4px 0 10px">Borra todos los datos de este celular. Haz un respaldo antes.</div><button class="btn sm danger" data-a="borrarTodo">Borrar todo</button></div>
-    <div class="tiny faint" style="text-align:center;margin:18px 0">Vida Financiera · versión 21 · tus datos no salen de este celular</div>
+    <div class="tiny faint" style="text-align:center;margin:18px 0">Vida Financiera · versión 21.1 · tus datos no salen de este celular</div>
   </div>`;
 }
 
@@ -2335,7 +2336,7 @@ const A = {
     nuevoForm({ tipo:'pago', deudaId:id, monto:String(d.tipo==='obligatoria' ? (p?p.monto:cuotaEn(d,d.prox||C.T)) : Math.max(0,d.saldoAct||0)) }); },
   fGrupo: el => { leerForm(); const v = el.dataset.v; const nt = v==='otro' ? (['gasto','ingreso'].includes(F.tipo) ? 'pago' : F.tipo) : v; if (nt===F.tipo) return; F.tipo = nt; F.catId=''; F.sub=''; F.bolsillo=''; F.bolsilloManual=false; F.recurrente=false; renderForm(); },
   fTodas: () => { leerForm(); F.verTodas = !F.verTodas; renderForm(); },
-  obIr: el => { cerrarSheet(); view = el.dataset.v==='deuda' ? 'deudas' : el.dataset.v==='fijo' ? 'pagos' : 'inicio'; render(); if (el.dataset.v==='fijo') abrirFijo(); if (el.dataset.v==='deuda') abrirDeuda(); },
+  obIr: el => { window.__obFlow = !!el.dataset.v; cerrarSheet(); view = el.dataset.v==='deuda' ? 'deudas' : el.dataset.v==='fijo' ? 'pagos' : 'inicio'; render(); if (el.dataset.v==='fijo') abrirFijo(); if (el.dataset.v==='deuda') abrirDeuda(); },
   nuevo: el => { const pre = {}; if (el.dataset.tipo) pre.tipo = el.dataset.tipo; if (el.dataset.cat) pre.catId = el.dataset.cat; if (el.dataset.monto && +el.dataset.monto) pre.monto = String(el.dataset.monto); if (el.dataset.deuda) pre.deudaId = el.dataset.deuda; if (el.dataset.bolsillo){ pre.bolsillo = el.dataset.bolsillo; } if (el.dataset.cobrar){ pre.cobrarId = el.dataset.cobrar; } nuevoForm(pre); },
   editar: el => { const m = S.movs.find(x=>x.id===el.dataset.id); if (!m) return; const pre = { ...m, editId:m.id, monto:String(m.monto), bolsilloManual:true }; if (m.tipo==='prestamo'){ const d = S.deudas.find(x=>x.origenMov===m.id); if (d){ pre.dtipo=d.tipo; pre.cuota=String(d.cuota||''); pre.dia=String(d.diaPago||''); pre.devolver=d.fechaFinal||''; } } if (m.tipo==='prestado'){ const pc = S.porCobrar.find(x=>x.id===m.cobrarId); if (pc){ pre.persona=pc.persona; pre.esperada=pc.fechaEsperada||''; } } nuevoForm(pre); },
   cdSel: el => { CDsel = el.dataset.v; abrirCierreDia(); },
@@ -2390,10 +2391,10 @@ const A = {
   fQuick: el => { leerForm(); const [c,sb] = el.dataset.v.split('|'); F.tipo='gasto'; F.catId=c; F.sub=sb||''; F.noDiario=null; F.bolsillo=''; F.bolsilloManual=false; F.recurrente = !!ultimaRecurrente(c, sb||'', F.editId); autoBolsillo(); renderForm(); setTimeout(()=>{ const m = document.getElementById('fMonto'); if (m) m.focus(); }, 50); },
   rCuenta: el => { R.items[+el.dataset.i].cuentaId = el.dataset.v; renderRepartir(); },
   fijo: el => abrirFijo(el.dataset.id),
-  fijoGuardar: el => guardarFijo(el.dataset.id||null),
+  fijoGuardar: async el => { await guardarFijo(el.dataset.id||null); if (window.__obFlow && document.getElementById('sheet').classList.contains('hidden')) abrirObListo(); },
   fijoBorrar: async el => { const id = el.dataset.id; const key='fijo:'+id; const C = calcular(); const b = C.bal[key]||0; if (!confirm(b>0?`Este fijo tiene ${$$(b)} apartados que quedarán libres. ¿Eliminar?`:'¿Eliminar este fijo?')) return; S.fijos = S.fijos.filter(f=>f.id!==id); S.movs.forEach(m=>{ if (m.bolsillo===key){ if (m.tipo==='gasto') delete m.bolsillo; } }); S.movs = S.movs.filter(m=>!((m.tipo==='apartar'||m.tipo==='sacar')&&m.bolsillo===key)); await guardar(); cerrarSheet(); render(); },
   deudaEdit: el => abrirDeuda(el.dataset.id),
-  deudaGuardar: el => guardarDeuda(el.dataset.id||null),
+  deudaGuardar: async el => { await guardarDeuda(el.dataset.id||null); if (window.__obFlow && document.getElementById('sheet').classList.contains('hidden')) abrirObListo(); },
   deudaBorrar: async el => { if (!confirm('¿Eliminar esta deuda?')) return; const id = el.dataset.id; S.deudas = S.deudas.filter(d=>d.id!==id); S.movs = S.movs.filter(m=>m.bolsillo!=='deuda:'+id); await guardar(); cerrarSheet(); render(); },
   extracto: el => abrirExtracto(el.dataset.id),
   extractoGuardar: el => guardarExtracto(el.dataset.id),
