@@ -431,7 +431,7 @@ function calcularBase(){
       let prox = vence(+f.diaPago);
       const antesApp = !pagado && prox < (S.creado||'0');   // v21: lo que venció antes de empezar a usar la app no cuenta como atrasado
       if (pagado || antesApp){ let y=ty,m=tm+1; if(m>12){m=1;y++;} prox = `${y}-${pad(m)}-${pad(Math.min(+f.diaPago,lastDay(y,m)))}`; }
-      return { key, kind:'fijo', ref:f, nombre:f.nombre, monto:+f.monto, dia:+f.diaPago, q15:+f.q15||0, q30:+f.q30||0, pagado: pagado||antesApp, antesApp, pagadoMes, menos: pagado ? Math.max(0, (+f.monto)-pagadoMes) : 0, prox, atrasado: !pagado && !antesApp && T>prox };
+      return { key, kind:'fijo', ref:f, nombre:f.nombre, monto:+f.monto, dia:+f.diaPago, q15:+f.q15||0, q30:+f.q30||0, pagado, antesApp, pagadoMes, menos: pagado ? Math.max(0, (+f.monto)-pagadoMes) : 0, prox, atrasado: !pagado && !antesApp && T>prox };
     }),
     ...activas.filter(d=>d.tipo==='obligatoria').map(d=>({ key:'deuda:'+d.id, kind:'deuda', ref:d, nombre:d.nombre, monto: cuotaEn(d, d.prox||T) || 0, dia:+d.diaPago, q15:+d.q15||0, q30:+d.q30||0, pagado: d.pagadoProx, pagadoMes:0, prox:d.prox, atrasado:d.atrasada, atrasadoMonto:d.atrasadoMonto })),
   ].map(p=>{
@@ -1034,7 +1034,7 @@ function vMas(C){
       <div class="chips" style="margin-top:10px"><button class="btn sm" data-a="cambiarPin">Cambiar PIN</button><button class="btn sm" data-a="bloquear">Bloquear ahora</button></div>
     </div>
     <div class="card"><h2>Zona de peligro</h2><div class="small muted" style="margin:4px 0 10px">Borra todos los datos de este celular. Haz un respaldo antes.</div><button class="btn sm danger" data-a="borrarTodo">Borrar todo</button></div>
-    <div class="tiny faint" style="text-align:center;margin:18px 0">Vida Financiera · versión 21.1 · tus datos no salen de este celular</div>
+    <div class="tiny faint" style="text-align:center;margin:18px 0">Vida Financiera · versión 21.2 · tus datos no salen de este celular</div>
   </div>`;
 }
 
